@@ -64,6 +64,16 @@ export default function App() {
   const [error,setError] = useState('')
   const query = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
 
+  useEffect(() => {
+    const title = page === 'overview'
+      ? 'MyProgress'
+      : page === 'tag'
+        ? `MyProgress - ${tag}`
+        : `MyProgress - ${videoDetail?.video.video_id === videoId ? videoDetail.video.title : '動画詳細'}`
+    document.title = title
+  }, [page, tag, videoId, videoDetail?.video.video_id, videoDetail?.video.title])
+
+
   const changeMode = (m:Mode) => { setMode(m); const d=dateOf(start); if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const shift = (n:number) => { const d=dateOf(start); if(mode==='week'){d.setDate(d.getDate()+7*n);setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(mode==='month'){d.setMonth(d.getMonth()+n);setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const range = (s:string,e:string) => { if(s&&e&&s<=e){setStart(s);setEnd(e)} }
