@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
+import HabitPage from './HabitPage'
 
 type Mode = 'week' | 'month' | 'custom'
 type Summary = { view_count: number; estimated_watch_seconds: number; watched_video_count: number; watched_days: number; unknown_duration_view_count: number }
@@ -57,7 +58,7 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const routeParts = location.pathname.split('/').filter(Boolean)
-  const page = routeParts[0] === 'tags' && routeParts[1] ? 'tag' : routeParts[0] === 'videos' && routeParts[1] ? 'video' : 'overview'
+  const page = routeParts[0] === 'habits' ? 'habits' : routeParts[0] === 'tags' && routeParts[1] ? 'tag' : routeParts[0] === 'videos' && routeParts[1] ? 'video' : 'overview'
   const tag = page === 'tag' ? decodeURIComponent(routeParts[1]) : ''
   const videoId = page === 'video' ? decodeURIComponent(routeParts[1]) : ''
   const [overview,setOverview] = useState<Overview|null>(null)
@@ -70,7 +71,9 @@ export default function App() {
   useEffect(() => {
     const title = page === 'overview'
       ? 'MyProgress'
-      : page === 'tag'
+      : page === 'habits'
+        ? 'MyProgress - 習慣記録'
+        : page === 'tag'
         ? `MyProgress - ${tag}`
         : `MyProgress - ${videoDetail?.video.video_id === videoId ? videoDetail.video.title : '動画詳細'}`
     document.title = title
@@ -85,6 +88,7 @@ export default function App() {
   const back = () => navigate(page === 'video' && typeof location.state?.from === 'string' ? location.state.from : '/')
 
   const load = useCallback(async (signal:AbortSignal) => {
+    if (page === 'habits') { setLoading(false); return }
     setLoading(true); setError('')
     try {
       if(page==='overview') setOverview(await api<Overview>(`/api/my-progress/youtube?${query}`,signal))
@@ -98,8 +102,10 @@ export default function App() {
   const summary = page==='overview'?overview?.summary:page==='tag'?tagDetail?.summary:videoDetail?.summary
   const daily = page==='overview'?overview?.daily:page==='tag'?tagDetail?.daily:videoDetail?.daily
 
+  if (page === 'habits') return <HabitPage />
+
   return <div className="layout">
-    <aside className="sidebar"><div className="brand"><span>M</span><div><b>MyProgress</b><small>ACTIVITY ANALYTICS</small></div></div><nav><button className={page==='overview'?'active':''} onClick={()=>navigate('/')}>▦　概要</button><p>ANALYTICS</p><button onClick={()=>navigate('/')}>◷　YouTube視聴記録</button></nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
+    <aside className="sidebar"><div className="brand"><span>M</span><div><b>MyProgress</b><small>ACTIVITY ANALYTICS</small></div></div><nav><button className={page==='overview'?'active':''} onClick={()=>navigate('/')}>▦　概要</button><p>ANALYTICS</p><button onClick={()=>navigate('/')}>◷　YouTube視聴記録</button><button className={page==='habits'?'active':''} onClick={()=>navigate('/habits')}>▣　習慣記録</button></nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
     <main><header><span>MyProgress　/　<b>{page==='overview'?'概要':page==='tag'?tag:'動画詳細'}</b></span><small><i/> YouTube Analytics</small></header>
       <div className="content"><div className="heading">{page!=='overview'&&<button className="back" onClick={back}>← 戻る</button>}<div><p>{page==='overview'?'YOUR ACTIVITY':page==='tag'?'TAG ANALYTICS':'VIDEO ANALYTICS'}</p><h1>{page==='overview'?'視聴ダッシュボード':page==='tag'? `「${tag}」の視聴実績`:videoDetail?.video.title||'動画詳細'}</h1><small>{page==='overview'?'YouTubeの視聴記録から、日々の活動を振り返ります。':page==='tag'?'タグに紐づくチャンネルの視聴実績です。':videoDetail?.video.channel_title||'動画ごとの視聴状況'}</small></div><span>{periodLabel(start,end)}</span></div>
         <Period mode={mode} start={start} end={end} setMode={changeMode} setRange={range} shift={shift}/>
