@@ -173,7 +173,7 @@ export default function HabitPage() {
         <form className="habit-form" onSubmit={submitRecord}>
           <label>習慣<select value={habitId} onChange={e => setHabitId(e.target.value)} required>
             <option value="">習慣を選択</option>
-            {activeHabits.map(h => <option value={h.id} key={h.id}>{h.name}</option>)}
+            {habits.filter(h => h.is_active || (editingRecordId !== null && h.id === Number(habitId))).map(h => <option value={h.id} key={h.id}>{h.name}{h.is_active ? '' : '（削除済み）'}</option>)}
           </select></label>
           <label>日付<input type="date" value={recordDate} onChange={e => setRecordDate(e.target.value)} required /></label>
           <label>取り組んだ時間（分）<input type="number" min="1" step="1" value={duration} onChange={e => setDuration(e.target.value)} required /></label>
