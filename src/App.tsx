@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 
 type Mode = 'week' | 'month' | 'custom'
-type Page = 'overview' | 'tag' | 'video'
 type Summary = { view_count: number; estimated_watch_seconds: number; watched_video_count: number; watched_days: number; unknown_duration_view_count: number }
 type Daily = { date: string; view_count: number; estimated_watch_seconds: number }
 type Tag = Summary & { tag: string; channel_count: number; video_count: number }
@@ -54,9 +54,12 @@ export default function App() {
   const [mode,setMode] = useState<Mode>('week')
   const [start,setStart] = useState(fmtDate(weekStart(today)))
   const [end,setEnd] = useState(fmtDate(weekEnd(today)))
-  const [page,setPage] = useState<Page>('overview')
-  const [tag,setTag] = useState('')
-  const [videoId,setVideoId] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const routeParts = location.pathname.split('/').filter(Boolean)
+  const page = routeParts[0] === 'tags' && routeParts[1] ? 'tag' : routeParts[0] === 'videos' && routeParts[1] ? 'video' : 'overview'
+  const tag = page === 'tag' ? decodeURIComponent(routeParts[1]) : ''
+  const videoId = page === 'video' ? decodeURIComponent(routeParts[1]) : ''
   const [overview,setOverview] = useState<Overview|null>(null)
   const [tagDetail,setTagDetail] = useState<TagDetail|null>(null)
   const [videoDetail,setVideoDetail] = useState<VideoDetail|null>(null)
@@ -77,9 +80,9 @@ export default function App() {
   const changeMode = (m:Mode) => { setMode(m); const d=dateOf(start); if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const shift = (n:number) => { const d=dateOf(start); if(mode==='week'){d.setDate(d.getDate()+7*n);setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(mode==='month'){d.setMonth(d.getMonth()+n);setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const range = (s:string,e:string) => { if(s&&e&&s<=e){setStart(s);setEnd(e)} }
-  const openTag = (t:string) => { setTag(t); setPage('tag') }
-  const openVideo = (id:string) => { setVideoId(id); setPage('video') }
-  const back = () => { if(page==='video')setPage('tag');else {setPage('overview');setTag('')} }
+  const openTag = (t:string) => navigate(`/tags/${encodeURIComponent(t)}`)
+  const openVideo = (id:string) => navigate(`/videos/${encodeURIComponent(id)}`, { state: { from: location.pathname } })
+  const back = () => navigate(page === 'video' && typeof location.state?.from === 'string' ? location.state.from : '/')
 
   const load = useCallback(async (signal:AbortSignal) => {
     setLoading(true); setError('')
@@ -96,11 +99,11 @@ export default function App() {
   const daily = page==='overview'?overview?.daily:page==='tag'?tagDetail?.daily:videoDetail?.daily
 
   return <div className="layout">
-    <aside className="sidebar"><div className="brand"><span>M</span><div><b>MyProgress</b><small>ACTIVITY ANALYTICS</small></div></div><nav><button className={page==='overview'?'active':''} onClick={()=>{setPage('overview');setTag('')}}>▦　概要</button><p>ANALYTICS</p><button onClick={()=>{setPage('overview');setTag('')}}>◷　YouTube視聴記録</button></nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
+    <aside className="sidebar"><div className="brand"><span>M</span><div><b>MyProgress</b><small>ACTIVITY ANALYTICS</small></div></div><nav><button className={page==='overview'?'active':''} onClick={()=>navigate('/')}>▦　概要</button><p>ANALYTICS</p><button onClick={()=>navigate('/')}>◷　YouTube視聴記録</button></nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
     <main><header><span>MyProgress　/　<b>{page==='overview'?'概要':page==='tag'?tag:'動画詳細'}</b></span><small><i/> YouTube Analytics</small></header>
       <div className="content"><div className="heading">{page!=='overview'&&<button className="back" onClick={back}>← 戻る</button>}<div><p>{page==='overview'?'YOUR ACTIVITY':page==='tag'?'TAG ANALYTICS':'VIDEO ANALYTICS'}</p><h1>{page==='overview'?'視聴ダッシュボード':page==='tag'? `「${tag}」の視聴実績`:videoDetail?.video.title||'動画詳細'}</h1><small>{page==='overview'?'YouTubeの視聴記録から、日々の活動を振り返ります。':page==='tag'?'タグに紐づくチャンネルの視聴実績です。':videoDetail?.video.channel_title||'動画ごとの視聴状況'}</small></div><span>{periodLabel(start,end)}</span></div>
         <Period mode={mode} start={start} end={end} setMode={changeMode} setRange={range} shift={shift}/>
-        {error&&<div className="error"><b>データを取得できませんでした</b><span>{error}</span><button onClick={()=>{setPage('overview');setTag('')}}>概要に戻る</button></div>}
+        {error&&<div className="error"><b>データを取得できませんでした</b><span>{error}</span><button onClick={()=>navigate('/')}>概要に戻る</button></div>}
         {loading&&!summary&&<div className="loading">集計データを読み込んでいます…</div>}
         {summary&&<><section className="metrics">
           <Metric label="視聴回数" value={`${number(summary.view_count)} 回`} note="指定期間内の合計" icon="▶"/>
