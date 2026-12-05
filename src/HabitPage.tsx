@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'\nimport type { FormEvent } from 'react'
 
 type Habit = { id: number; name: string; is_active: boolean }
 type HabitRecord = { id: number; habit_id: number; habit_name: string; date: string; duration_minutes: number }
