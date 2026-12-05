@@ -105,7 +105,7 @@ export default function App() {
 
   return <div className="layout">
     <aside className="sidebar"><div className="brand"><span>M</span><div><b>MyProgress</b><small>ACTIVITY ANALYTICS</small></div></div><nav><button className={page==='overview'?'active':''} onClick={()=>navigate('/')}>▦　概要</button><p>ANALYTICS</p><button onClick={()=>navigate('/')}>◷　YouTube視聴記録</button><button className={page==='habits'?'active':''} onClick={()=>navigate('/habits')}>▣　習慣記録</button></nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
-    <main><header><span>MyProgress　/　<b>{page==='overview'?'概要':page==='tag'?tag:page==='habits'?'習慣記録':'動画詳細'}</b></span><small><i/> YouTube Analytics</small></header>
+    <main><header><span>MyProgress　/　<b>{page==='overview'?'概要':page==='tag'?tag:page==='habits'?'習慣記録':'動画詳細'}</b></span><small><i/> {page === 'habits' ? 'Habit Tracking' : 'YouTube Analytics'}</small></header>
       {page === 'habits' ? <HabitPage /> : <div className="content"><div className="heading">{page!=='overview'&&<button className="back" onClick={back}>← 戻る</button>}<div><p>{page==='overview'?'YOUR ACTIVITY':page==='tag'?'TAG ANALYTICS':'VIDEO ANALYTICS'}</p><h1>{page==='overview'?'視聴ダッシュボード':page==='tag'? `「${tag}」の視聴実績`:videoDetail?.video.title||'動画詳細'}</h1><small>{page==='overview'?'YouTubeの視聴記録から、日々の活動を振り返ります。':page==='tag'?'タグに紐づくチャンネルの視聴実績です。':videoDetail?.video.channel_title||'動画ごとの視聴状況'}</small></div><span>{periodLabel(start,end)}</span></div>
         <Period mode={mode} start={start} end={end} setMode={changeMode} setRange={range} shift={shift}/>
         {error&&<div className="error"><b>データを取得できませんでした</b><span>{error}</span><button onClick={()=>navigate('/')}>概要に戻る</button></div>}
