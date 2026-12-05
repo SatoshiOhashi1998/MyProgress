@@ -162,9 +162,9 @@ export default function HabitPage() {
           </div>
         </form>
         <div className="habit-list">
-          {habits.length === 0 ? <p className="empty">習慣はまだ登録されていません。</p> : habits.map(habit => <div className={'habit-row ' + (habit.is_active ? '' : 'inactive')} key={habit.id}>
-            <span><b>{habit.name}</b>{!habit.is_active && <small>削除済み</small>}</span>
-            {habit.is_active && <div><button onClick={() => editHabit(habit)}>編集</button><button className="danger-text" onClick={() => void deleteHabit(habit)}>削除</button></div>}
+          {activeHabits.length === 0 ? <p className="empty">習慣はまだ登録されていません。</p> : activeHabits.map(habit => <div className="habit-row" key={habit.id}>
+            <span><b>{habit.name}</b></span>
+            <div><button onClick={() => editHabit(habit)}>編集</button><button className="danger-text" onClick={() => void deleteHabit(habit)}>削除</button></div>
           </div>)}
         </div>
       </section>
