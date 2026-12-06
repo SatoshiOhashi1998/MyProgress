@@ -8,3 +8,13 @@
 
 .dashboard-section{margin-bottom:20px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px}.section-heading h2{font-size:14px;color:#303b4e;margin:0}.section-heading button{border:0;background:transparent;color:var(--purple);font-size:10px;padding:5px 2px}.habit-summary-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 17px;margin-top:-7px}.habit-summary-list>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #f2f3f7;font-size:11px}.habit-summary-list b{color:#596477;font-weight:500}.habit-summary-list span{color:#746ce5;font-weight:600}.habit-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.habit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.habit-summary-list{grid-template-columns:1fr}}
+
+.habit-management-panel{display:flex;flex-direction:column;min-height:0}
+.habit-management-sidebar{height:340px;max-height:42vh;min-height:150px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #edf0f5;border-radius:9px;background:#fcfcff;margin-top:17px;padding:0 10px}
+.habit-management-sidebar .habit-list{margin-top:0;border-top:0}
+.habit-management-sidebar .habit-row{padding:10px 2px}
+.habit-management-sidebar .habit-row.selected{background:#f1f0ff;margin:0 -10px;padding:10px 12px}
+.habit-form textarea{font:inherit;border:1px solid var(--line);border-radius:7px;padding:9px 10px;color:#596477;resize:vertical;min-height:76px;width:100%;font-size:12px}
+.habit-record-main{display:flex;align-items:center;gap:16px;min-width:0;flex-wrap:wrap}
+.habit-record-main small{flex-basis:100%;color:#8993a4;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:-7px}
+@media(max-width:800px){.habit-management-sidebar{height:260px;max-height:35vh}.habit-record-main{align-items:flex-start;flex-direction:column;gap:4px}.habit-record-main small{margin-top:2px}}
