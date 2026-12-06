@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Habit = { id: number; name: string; is_active: boolean }
-type HabitRecord = { id: number; habit_id: number; habit_name: string; date: string; duration_minutes: number }
+type HabitRecord = {
+  id: number; habit_id: number; habit_name: string; date: string
+  duration_minutes: number; record_type?: 'duration' | 'count'; count_value?: number | null
+  value?: number; memo?: string
+}
 type ApiBody<T> = { data?: T; error?: string; message?: string }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
@@ -34,7 +38,9 @@ export default function HabitPage() {
   const [editingHabitId, setEditingHabitId] = useState<number | null>(null)
   const [habitId, setHabitId] = useState('')
   const [recordDate, setRecordDate] = useState(dateText(new Date()))
-  const [duration, setDuration] = useState('30')
+  const [recordType, setRecordType] = useState<'duration' | 'count'>('duration')
+  const [recordValue, setRecordValue] = useState('30')
+  const [memo, setMemo] = useState('')
   const [editingRecordId, setEditingRecordId] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -94,10 +100,17 @@ export default function HabitPage() {
     } catch (e) { setError(e instanceof Error ? e.message : '習慣を削除できませんでした') }
   }
 
+  const resetRecordForm = () => {
+    setEditingRecordId(null)
+    setRecordType('duration')
+    setRecordValue('30')
+    setMemo('')
+  }
+
   const submitRecord = async (event: FormEvent) => {
     event.preventDefault()
-    if (!habitId || !recordDate || !duration) return
-    const payload = { habit_id: Number(habitId), date: recordDate, duration_minutes: Number(duration) }
+    if (!habitId || !recordDate || !recordValue || Number(recordValue) <= 0) return
+    const payload = { habit_id: Number(habitId), date: recordDate, record_type: recordType, value: Number(recordValue), memo }
     try {
       if (editingRecordId === null) {
         await request('/api/my-progress/habit-records', { method: 'POST', body: JSON.stringify(payload) })
@@ -106,17 +119,19 @@ export default function HabitPage() {
         await request('/api/my-progress/habit-records/' + editingRecordId, { method: 'PUT', body: JSON.stringify(payload) })
         setNotice('習慣記録を更新しました')
       }
-      setEditingRecordId(null)
-      setDuration('30')
+      resetRecordForm()
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : '記録を保存できませんでした') }
   }
 
   const editRecord = (record: HabitRecord) => {
+    const type = record.record_type ?? 'duration'
     setEditingRecordId(record.id)
     setHabitId(String(record.habit_id))
     setRecordDate(record.date)
-    setDuration(String(record.duration_minutes))
+    setRecordType(type)
+    setRecordValue(String(record.value ?? (type === 'count' ? record.count_value : record.duration_minutes) ?? 1))
+    setMemo(record.memo ?? '')
   }
 
   const deleteRecord = async (record: HabitRecord) => {
@@ -124,7 +139,7 @@ export default function HabitPage() {
     try {
       await request('/api/my-progress/habit-records/' + record.id, { method: 'DELETE' })
       setNotice('習慣記録を削除しました')
-      if (editingRecordId === record.id) setEditingRecordId(null)
+      if (editingRecordId === record.id) resetRecordForm()
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : '記録を削除できませんでした') }
   }
@@ -142,7 +157,7 @@ export default function HabitPage() {
 
   return <div className="content habit-content">
     <div className="heading">
-      <div><p>DAILY ROUTINE</p><h1>習慣記録</h1><small>習慣と日々の取り組み時間を管理します。</small></div>
+      <div><p>DAILY ROUTINE</p><h1>習慣記録</h1><small>習慣と日々の取り組みを管理します。</small></div>
     </div>
     <section className="period habit-period">
       <label>対象週の日付<input type="date" value={anchor} onChange={e => setAnchor(e.target.value)} /></label>
@@ -152,8 +167,8 @@ export default function HabitPage() {
     {error && <div className="habit-alert">{error}</div>}
     {notice && <div className="habit-notice">{notice}</div>}
     <div className="habit-columns">
-      <section className="panel">
-        <div className="panel-title"><div><h2>習慣の管理</h2><small>習慣名を登録・変更・削除できます</small></div></div>
+      <section className="panel habit-management-panel">
+        <div className="panel-title"><div><h2>習慣の管理</h2><small>習慣名を登録・変更・削除できます</small></div><span>{activeHabits.length} HABITS</span></div>
         <form className="habit-form" onSubmit={submitHabit}>
           <label>習慣名<input value={habitName} maxLength={100} onChange={e => setHabitName(e.target.value)} placeholder="例：筋トレ" /></label>
           <div className="habit-actions">
@@ -161,12 +176,14 @@ export default function HabitPage() {
             {editingHabitId !== null && <button type="button" onClick={() => { setEditingHabitId(null); setHabitName('') }}>キャンセル</button>}
           </div>
         </form>
-        <div className="habit-list">
-          {activeHabits.length === 0 ? <p className="empty">習慣はまだ登録されていません。</p> : activeHabits.map(habit => <div className="habit-row" key={habit.id}>
-            <span><b>{habit.name}</b></span>
-            <div><button onClick={() => editHabit(habit)}>編集</button><button className="danger-text" onClick={() => void deleteHabit(habit)}>削除</button></div>
-          </div>)}
-        </div>
+        <aside className="habit-management-sidebar" aria-label="登録済み習慣一覧">
+          <div className="habit-list">
+            {activeHabits.length === 0 ? <p className="empty">習慣はまだ登録されていません。</p> : activeHabits.map(habit => <div className={'habit-row' + (editingHabitId === habit.id ? ' selected' : '')} key={habit.id}>
+              <span><b>{habit.name}</b></span>
+              <div><button type="button" onClick={() => editHabit(habit)}>編集</button><button type="button" className="danger-text" onClick={() => void deleteHabit(habit)}>削除</button></div>
+            </div>)}
+          </div>
+        </aside>
       </section>
       <section className="panel">
         <div className="panel-title"><div><h2>習慣を記録</h2><small>同じ習慣・同じ日付に複数回登録できます</small></div></div>
@@ -176,10 +193,14 @@ export default function HabitPage() {
             {habits.filter(h => h.is_active || (editingRecordId !== null && h.id === Number(habitId))).map(h => <option value={h.id} key={h.id}>{h.name}</option>)}
           </select></label>
           <label>日付<input type="date" value={recordDate} onChange={e => setRecordDate(e.target.value)} required /></label>
-          <label>取り組んだ時間（分）<input type="number" min="1" step="1" value={duration} onChange={e => setDuration(e.target.value)} required /></label>
+          <label>記録方法<select value={recordType} onChange={e => { setRecordType(e.target.value as 'duration' | 'count'); setRecordValue(e.target.value === 'count' ? '1' : '30') }}>
+            <option value="duration">所要時間</option><option value="count">回数</option>
+          </select></label>
+          <label>{recordType === 'duration' ? '所要時間（分）' : '回数'}<input type="number" min="1" step="1" value={recordValue} onChange={e => setRecordValue(e.target.value)} required /></label>
+          <label>メモ（任意）<textarea value={memo} maxLength={2000} rows={3} onChange={e => setMemo(e.target.value)} placeholder="取り組み内容や気づいたことなど" /></label>
           <div className="habit-actions">
             <button className="primary-button" type="submit" disabled={!activeHabits.length}>{editingRecordId === null ? '記録する' : '記録を更新'}</button>
-            {editingRecordId !== null && <button type="button" onClick={() => { setEditingRecordId(null); setDuration('30') }}>キャンセル</button>}
+            {editingRecordId !== null && <button type="button" onClick={resetRecordForm}>キャンセル</button>}
           </div>
         </form>
       </section>
@@ -187,10 +208,14 @@ export default function HabitPage() {
     <section className="panel">
       <div className="panel-title"><div><h2>記録一覧</h2><small>{period.start} 〜 {period.end}</small></div><span>{records.length} RECORDS</span></div>
       {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この週の習慣記録はありません。</div> : <div className="habit-record-list">
-        {records.map(record => <div className="habit-record-row" key={record.id}>
-          <div><b>{record.habit_name}</b><span>{record.date}</span><strong>{record.duration_minutes}分</strong></div>
-          <div><button onClick={() => editRecord(record)}>編集</button><button className="danger-text" onClick={() => void deleteRecord(record)}>削除</button></div>
-        </div>)}
+        {records.map(record => {
+          const type = record.record_type ?? 'duration'
+          const value = record.value ?? (type === 'count' ? record.count_value : record.duration_minutes)
+          return <div className="habit-record-row" key={record.id}>
+            <div className="habit-record-main"><b>{record.habit_name}</b><span>{record.date}</span><strong>{value}{type === 'count' ? '回' : '分'}</strong>{record.memo && <small>{record.memo}</small>}</div>
+            <div><button onClick={() => editRecord(record)}>編集</button><button className="danger-text" onClick={() => void deleteRecord(record)}>削除</button></div>
+          </div>
+        })}
       </div>}
     </section>
   </div>
