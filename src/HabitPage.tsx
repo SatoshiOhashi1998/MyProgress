@@ -10,13 +10,16 @@ type HabitRecord = {
 type ApiBody<T> = { data?: T; error?: string; message?: string }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+type PeriodMode = 'week' | 'month' | 'custom'
 const dateText = (value: Date) => [value.getFullYear(), String(value.getMonth() + 1).padStart(2, '0'), String(value.getDate()).padStart(2, '0')].join('-')
-const weekRange = (value: string) => {
-  const date = new Date(value + 'T00:00:00')
-  date.setDate(date.getDate() - (date.getDay() + 6) % 7)
-  const start = dateText(date)
-  date.setDate(date.getDate() + 6)
-  return { start, end: dateText(date) }
+const dateOf = (value: string) => { const [year, month, day] = value.split('-').map(Number); return new Date(year, month - 1, day) }
+const weekStart = (value: Date) => { const date = new Date(value); date.setDate(date.getDate() - (date.getDay() + 6) % 7); return date }
+const weekEnd = (value: Date) => { const date = weekStart(value); date.setDate(date.getDate() + 6); return date }
+const monthStart = (value: Date) => new Date(value.getFullYear(), value.getMonth(), 1)
+const monthEnd = (value: Date) => new Date(value.getFullYear(), value.getMonth() + 1, 0)
+const periodLabel = (start: string, end: string) => {
+  const from = dateOf(start), to = dateOf(end)
+  return `${from.getFullYear()}年${from.getMonth() + 1}月${from.getDate()}日 — ${to.getFullYear() === from.getFullYear() ? '' : to.getFullYear() + '年'}${to.getMonth() + 1}月${to.getDate()}日`
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -30,8 +33,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export default function HabitPage() {
-  const [anchor, setAnchor] = useState(dateText(new Date()))
-  const period = useMemo(() => weekRange(anchor), [anchor])
+  const today = useMemo(() => new Date(), [])
+  const [mode, setMode] = useState<PeriodMode>('week')
+  const [start, setStart] = useState(dateText(weekStart(today)))
+  const [end, setEnd] = useState(dateText(weekEnd(today)))
+  const [anchor, setAnchor] = useState(dateText(today))
   const [habits, setHabits] = useState<Habit[]>([])
   const [records, setRecords] = useState<HabitRecord[]>([])
   const [habitName, setHabitName] = useState('')
@@ -53,7 +59,7 @@ export default function HabitPage() {
     try {
       const [habitData, recordData] = await Promise.all([
         request<{ habits: Habit[] }>('/api/my-progress/habits?include_inactive=true'),
-        request<{ records: HabitRecord[] }>('/api/my-progress/habit-records?start=' + period.start + '&end=' + period.end),
+        request<{ records: HabitRecord[] }>('/api/my-progress/habit-records?start=' + start + '&end=' + end),
       ])
       setHabits(habitData.habits)
       setRecords(recordData.records)
@@ -65,7 +71,7 @@ export default function HabitPage() {
     } finally {
       setLoading(false)
     }
-  }, [period.start, period.end])
+  }, [start, end])
 
   useEffect(() => { void load() }, [load])
 
@@ -163,8 +169,25 @@ export default function HabitPage() {
       group.push(record)
       grouped.set(record.habit_name, group)
     })
-    return [...grouped.entries()]
+    return [...grouped.entries()].sort(([nameA], [nameB]) => nameA.localeCompare(nameB, 'ja'))
   }, [records])
+
+  const changeMode = (nextMode: PeriodMode) => {
+    setMode(nextMode)
+    const date = dateOf(start)
+    if (nextMode === 'week') { setStart(dateText(weekStart(date))); setEnd(dateText(weekEnd(date))) }
+    else if (nextMode === 'month') { setStart(dateText(monthStart(date))); setEnd(dateText(monthEnd(date))) }
+  }
+
+  const shiftPeriod = (amount: number) => {
+    const date = dateOf(start)
+    if (mode === 'week') { date.setDate(date.getDate() + amount * 7); setStart(dateText(weekStart(date))); setEnd(dateText(weekEnd(date))) }
+    else if (mode === 'month') { date.setMonth(date.getMonth() + amount); setStart(dateText(monthStart(date))); setEnd(dateText(monthEnd(date))) }
+  }
+
+  const changeRange = (nextStart: string, nextEnd: string) => {
+    if (nextStart && nextEnd && nextStart <= nextEnd) { setStart(nextStart); setEnd(nextEnd) }
+  }
 
   const toggleHabitRecords = (habitName: string) => {
     setCollapsedHabits(current => {
@@ -180,8 +203,8 @@ export default function HabitPage() {
       <div><p>DAILY ROUTINE</p><h1>習慣記録</h1><small>習慣と日々の取り組みを管理します。</small></div>
     </div>
     <section className="period habit-period">
-      <label>対象週の日付<input type="date" value={anchor} onChange={e => setAnchor(e.target.value)} /></label>
-      <b>{period.start} 〜 {period.end}</b>
+      <div className="tabs">{(['week', 'month', 'custom'] as PeriodMode[]).map((item, index) => <button key={item} className={mode === item ? 'chosen' : ''} onClick={() => changeMode(item)}>{['週', '月', '日付指定'][index]}</button>)}</div>
+      {mode === 'custom' ? <div className="date-range"><label>開始日<input type="date" value={start} max={end} onChange={e => changeRange(e.target.value, end)} /></label><span>〜</span><label>終了日<input type="date" value={end} min={start} onChange={e => changeRange(start, e.target.value)} /></label></div> : <div className="period-nav"><button onClick={() => shiftPeriod(-1)}>‹</button><b>{periodLabel(start, end)}</b><button onClick={() => shiftPeriod(1)}>›</button></div>}
       <button className="primary-button" onClick={() => void exportWeek()}>Weekly Noteへ出力</button>
     </section>
     {error && <div className="habit-alert">{error}</div>}
@@ -226,8 +249,8 @@ export default function HabitPage() {
       </section>
     </div>
     <section className="panel">
-      <div className="panel-title"><div><h2>記録一覧</h2><small>{period.start} 〜 {period.end}</small></div><span>{records.length} RECORDS</span></div>
-      {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この週の習慣記録はありません。</div> : <div className="habit-record-groups">
+      <div className="panel-title"><div><h2>記録一覧</h2><small>{start} 〜 {end}</small></div><span>{records.length} RECORDS</span></div>
+      {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この期間の習慣記録はありません。</div> : <div className="habit-record-groups">
         {recordsByHabit.map(([habitName, habitRecords]) => {
           const collapsed = collapsedHabits.has(habitName)
           return <section className="habit-record-group" key={habitName}>
