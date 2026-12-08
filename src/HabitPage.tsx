@@ -45,6 +45,7 @@ export default function HabitPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [collapsedHabits, setCollapsedHabits] = useState<Set<string>>(() => new Set())
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -155,6 +156,25 @@ export default function HabitPage() {
 
   const activeHabits = habits.filter(h => h.is_active)
 
+  const recordsByHabit = useMemo(() => {
+    const grouped = new Map<string, HabitRecord[]>()
+    records.forEach(record => {
+      const group = grouped.get(record.habit_name) ?? []
+      group.push(record)
+      grouped.set(record.habit_name, group)
+    })
+    return [...grouped.entries()]
+  }, [records])
+
+  const toggleHabitRecords = (habitName: string) => {
+    setCollapsedHabits(current => {
+      const next = new Set(current)
+      if (next.has(habitName)) next.delete(habitName)
+      else next.add(habitName)
+      return next
+    })
+  }
+
   return <div className="content habit-content">
     <div className="heading">
       <div><p>DAILY ROUTINE</p><h1>習慣記録</h1><small>習慣と日々の取り組みを管理します。</small></div>
@@ -207,14 +227,25 @@ export default function HabitPage() {
     </div>
     <section className="panel">
       <div className="panel-title"><div><h2>記録一覧</h2><small>{period.start} 〜 {period.end}</small></div><span>{records.length} RECORDS</span></div>
-      {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この週の習慣記録はありません。</div> : <div className="habit-record-list">
-        {records.map(record => {
-          const type = record.record_type ?? 'duration'
-          const value = record.value ?? (type === 'count' ? record.count_value : record.duration_minutes)
-          return <div className="habit-record-row" key={record.id}>
-            <div className="habit-record-main"><b>{record.habit_name}</b><span>{record.date}</span><strong>{value}{type === 'count' ? '回' : '分'}</strong>{record.memo && <small>{record.memo}</small>}</div>
-            <div><button onClick={() => editRecord(record)}>編集</button><button className="danger-text" onClick={() => void deleteRecord(record)}>削除</button></div>
-          </div>
+      {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この週の習慣記録はありません。</div> : <div className="habit-record-groups">
+        {recordsByHabit.map(([habitName, habitRecords]) => {
+          const collapsed = collapsedHabits.has(habitName)
+          return <section className="habit-record-group" key={habitName}>
+            <button className="habit-record-group-heading" type="button" aria-expanded={!collapsed} onClick={() => toggleHabitRecords(habitName)}>
+              <span><b>{habitName}</b><small>{habitRecords.length} 件</small></span>
+              <span className="habit-record-group-toggle">{collapsed ? '表示する　＋' : '非表示にする　−'}</span>
+            </button>
+            {!collapsed && <div className="habit-record-list">
+              {habitRecords.map(record => {
+                const type = record.record_type ?? 'duration'
+                const value = record.value ?? (type === 'count' ? record.count_value : record.duration_minutes)
+                return <div className="habit-record-row" key={record.id}>
+                  <div className="habit-record-main"><span>{record.date}</span><strong>{value}{type === 'count' ? '回' : '分'}</strong>{record.memo && <small>{record.memo}</small>}</div>
+                  <div><button onClick={() => editRecord(record)}>編集</button><button className="danger-text" onClick={() => void deleteRecord(record)}>削除</button></div>
+                </div>
+              })}
+            </div>}
+          </section>
         })}
       </div>}
     </section>
