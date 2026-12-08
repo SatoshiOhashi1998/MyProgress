@@ -37,7 +37,6 @@ export default function HabitPage() {
   const [mode, setMode] = useState<PeriodMode>('week')
   const [start, setStart] = useState(dateText(weekStart(today)))
   const [end, setEnd] = useState(dateText(weekEnd(today)))
-  const [anchor, setAnchor] = useState(dateText(today))
   const [habits, setHabits] = useState<Habit[]>([])
   const [records, setRecords] = useState<HabitRecord[]>([])
   const [habitName, setHabitName] = useState('')
@@ -154,7 +153,7 @@ export default function HabitPage() {
   const exportWeek = async () => {
     try {
       const result = await request<{ file_name: string }>('/api/my-progress/habits/export', {
-        method: 'POST', body: JSON.stringify({ date: anchor }),
+        method: 'POST', body: JSON.stringify({ date: start }),
       })
       setNotice(result.file_name + ' を更新しました')
     } catch (e) { setError(e instanceof Error ? e.message : 'Weekly Noteを更新できませんでした') }
