@@ -182,11 +182,22 @@ export default function HabitPage() {
     : habitOptions[0]?.[0]
   const chartRecords = records.filter(record => record.habit_id === activeChartHabitId)
   const chartType = chartRecords[0]?.record_type ?? 'duration'
-  const chartDaily = [...chartRecords.reduce((daily, record) => {
-    const value = record.value ?? (chartType === 'count' ? record.count_value : record.duration_minutes) ?? 0
-    daily.set(record.date, (daily.get(record.date) ?? 0) + value)
-    return daily
-  }, new Map<string, number>()).entries()].sort(([a], [b]) => a.localeCompare(b))
+  const chartDaily = (() => {
+    const totals = chartRecords.reduce((daily, record) => {
+      const value = record.value ?? (chartType === 'count' ? record.count_value : record.duration_minutes) ?? 0
+      daily.set(record.date, (daily.get(record.date) ?? 0) + value)
+      return daily
+    }, new Map<string, number>())
+    const days: [string, number][] = []
+    const cursor = dateOf(start)
+    const last = dateOf(end)
+    while (cursor <= last) {
+      const date = dateText(cursor)
+      days.push([date, totals.get(date) ?? 0])
+      cursor.setDate(cursor.getDate() + 1)
+    }
+    return days
+  })()
   const chartTotal = chartDaily.reduce((sum, [, value]) => sum + value, 0)
   const chartDays = chartDaily.filter(([, value]) => value > 0).length
   const chartMax = Math.max(1, ...chartDaily.map(([, value]) => value))
