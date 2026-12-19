@@ -51,6 +51,7 @@ export default function HabitPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [collapsedHabits, setCollapsedHabits] = useState<Set<string>>(() => new Set())
+  const [selectedHabitId, setSelectedHabitId] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -171,6 +172,25 @@ export default function HabitPage() {
     return [...grouped.entries()].sort(([nameA], [nameB]) => nameA.localeCompare(nameB, 'ja'))
   }, [records])
 
+  const habitOptions = useMemo(() => {
+    const unique = new Map<number, string>()
+    records.forEach(record => unique.set(record.habit_id, record.habit_name))
+    return [...unique.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ja'))
+  }, [records])
+  const activeChartHabitId = habitOptions.some(([id]) => String(id) === selectedHabitId)
+    ? Number(selectedHabitId)
+    : habitOptions[0]?.[0]
+  const chartRecords = records.filter(record => record.habit_id === activeChartHabitId)
+  const chartType = chartRecords[0]?.record_type ?? 'duration'
+  const chartDaily = [...chartRecords.reduce((daily, record) => {
+    const value = record.value ?? (chartType === 'count' ? record.count_value : record.duration_minutes) ?? 0
+    daily.set(record.date, (daily.get(record.date) ?? 0) + value)
+    return daily
+  }, new Map<string, number>()).entries()].sort(([a], [b]) => a.localeCompare(b))
+  const chartTotal = chartDaily.reduce((sum, [, value]) => sum + value, 0)
+  const chartDays = chartDaily.filter(([, value]) => value > 0).length
+  const chartMax = Math.max(1, ...chartDaily.map(([, value]) => value))
+
   const changeMode = (nextMode: PeriodMode) => {
     setMode(nextMode)
     const date = dateOf(start)
@@ -247,6 +267,31 @@ export default function HabitPage() {
         </form>
       </section>
     </div>
+    <section className="panel habit-analytics">
+      <div className="panel-title">
+        <div><h2>習慣の取り組み推移</h2><small>習慣ごとの日別実績をグラフで確認できます</small></div>
+        <label className="habit-chart-select">表示する習慣
+          <select value={activeChartHabitId === undefined ? '' : String(activeChartHabitId)} onChange={event => setSelectedHabitId(event.target.value)} disabled={!habitOptions.length}>
+            {habitOptions.length === 0 ? <option value="">記録なし</option> : habitOptions.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+          </select>
+        </label>
+      </div>
+      {chartRecords.length === 0 ? <div className="empty">この期間の習慣記録はありません。</div> : <>
+        <div className="metrics habit-chart-metrics">
+          <article className="metric"><div className="metric-head"><span>記録回数</span><i>▣</i></div><strong>{chartRecords.length.toLocaleString('ja-JP')} 回</strong><small>指定期間内の記録件数</small></article>
+          <article className="metric"><div className="metric-head"><span>{chartType === 'count' ? '合計回数' : '合計時間'}</span><i>{chartType === 'count' ? '✓' : '◷'}</i></div><strong>{chartTotal.toLocaleString('ja-JP')} {chartType === 'count' ? '回' : '分'}</strong><small>{chartType === 'duration' ? '取り組み時間の合計' : '取り組み回数の合計'}</small></article>
+          <article className="metric"><div className="metric-head"><span>取り組んだ日数</span><i>▦</i></div><strong>{chartDays.toLocaleString('ja-JP')} 日</strong><small>記録がある日</small></article>
+        </div>
+        <div className="panel-title habit-chart-heading"><div><h3>日別の{chartType === 'count' ? '回数' : '取り組み時間'}</h3><small>{periodLabel(start, end)}</small></div><span>{chartType === 'count' ? '回 / 日' : '分 / 日'}</span></div>
+        <div className="habit-chart">
+          {chartDaily.map(([date, value]) => <div className="habit-chart-col" key={date} title={`${date}: ${value}${chartType === 'count' ? '回' : '分'}`}>
+            <span>{value.toLocaleString('ja-JP')}</span>
+            <div className="habit-chart-track"><i style={{ height: `${Math.max(4, value / chartMax * 100)}%` }} /></div>
+            <small>{date.slice(5).replace('-', '/')}</small>
+          </div>)}
+        </div>
+      </>}
+    </section>
     <section className="panel">
       <div className="panel-title"><div><h2>記録一覧</h2><small>{start} 〜 {end}</small></div><span>{records.length} RECORDS</span></div>
       {loading ? <div className="loading">読み込み中…</div> : records.length === 0 ? <div className="empty">この期間の習慣記録はありません。</div> : <div className="habit-record-groups">
