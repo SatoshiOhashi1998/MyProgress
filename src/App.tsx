@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import HabitPage from './HabitPage'
 
-type Mode = 'week' | 'month' | 'custom'
+type Mode = 'day' | 'week' | 'month' | 'custom'
 type Summary = { view_count: number; estimated_watch_seconds: number; watched_video_count: number; watched_days: number; unknown_duration_view_count: number }
 type Daily = { date: string; view_count: number; estimated_watch_seconds: number }
 type Tag = Summary & { tag: string; channel_count: number; video_count: number }
@@ -44,7 +44,7 @@ function Chart({ data }: { data: Daily[] }) {
 }
 function Period({ mode, start, end, setMode, setRange, shift }: { mode: Mode; start: string; end: string; setMode: (m: Mode)=>void; setRange: (s:string,e:string)=>void; shift:(n:number)=>void }) {
   return <section className="period">
-    <div className="tabs">{(['week','month','custom'] as Mode[]).map((m,i)=><button key={m} className={mode===m?'chosen':''} onClick={()=>setMode(m)}>{['週','月','日付指定'][i]}</button>)}</div>
+    <div className="tabs">{(['day','week','month','custom'] as Mode[]).map((m,i)=><button key={m} className={mode===m?'chosen':''} onClick={()=>setMode(m)}>{['日','週','月','日付指定'][i]}</button>)}</div>
     {mode==='custom' ? <div className="date-range"><label>開始日<input type="date" value={start} max={end} onChange={e=>setRange(e.target.value,end)} /></label><span>〜</span><label>終了日<input type="date" value={end} min={start} onChange={e=>setRange(start,e.target.value)} /></label></div> : <div className="period-nav"><button onClick={()=>shift(-1)}>‹</button><b>{periodLabel(start,end)}</b><button onClick={()=>shift(1)}>›</button></div>}
   </section>
 }
@@ -83,8 +83,8 @@ export default function App() {
   }, [page, tag, videoId, videoDetail?.video.video_id, videoDetail?.video.title])
 
 
-  const changeMode = (m:Mode) => { setMode(m); const d=dateOf(start); if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
-  const shift = (n:number) => { const d=dateOf(start); if(mode==='week'){d.setDate(d.getDate()+7*n);setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(mode==='month'){d.setMonth(d.getMonth()+n);setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
+  const changeMode = (m:Mode) => { setMode(m); const d=dateOf(start); if(m==='day'){setStart(fmtDate(d));setEnd(fmtDate(d))} else if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
+  const shift = (n:number) => { const d=dateOf(start); if(mode==='day'){d.setDate(d.getDate()+n);setStart(fmtDate(d));setEnd(fmtDate(d))} else if(mode==='week'){d.setDate(d.getDate()+7*n);setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(mode==='month'){d.setMonth(d.getMonth()+n);setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const range = (s:string,e:string) => { if(s&&e&&s<=e){setStart(s);setEnd(e)} }
   const openTag = (t:string) => navigate(`/youtube/tags/${encodeURIComponent(t)}`)
   const openVideo = (id:string) => navigate(`/youtube/videos/${encodeURIComponent(id)}`, { state: { from: location.pathname } })
