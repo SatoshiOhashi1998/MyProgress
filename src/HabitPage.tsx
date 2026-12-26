@@ -204,7 +204,7 @@ export default function HabitPage() {
 
   const changeMode = (nextMode: PeriodMode) => {
     setMode(nextMode)
-    const date = dateOf(start)
+    const date = new Date()
     if (nextMode === 'week') { setStart(dateText(weekStart(date))); setEnd(dateText(weekEnd(date))) }
     else if (nextMode === 'month') { setStart(dateText(monthStart(date))); setEnd(dateText(monthEnd(date))) }
   }
