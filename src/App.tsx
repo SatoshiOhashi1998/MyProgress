@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import HabitPage from './HabitPage'
+import GamePage from './GamePage'
 
 type Mode = 'day' | 'week' | 'month' | 'custom'
 type Summary = { view_count: number; estimated_watch_seconds: number; watched_video_count: number; watched_days: number; unknown_duration_view_count: number }
@@ -60,7 +61,7 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const routeParts = location.pathname.split('/').filter(Boolean)
-  const page = routeParts[0] === 'habits' ? 'habits' : routeParts[0] === 'youtube' && routeParts[1] === 'tags' && routeParts[2] ? 'tag' : routeParts[0] === 'youtube' && routeParts[1] === 'videos' && routeParts[2] ? 'video' : routeParts[0] === 'youtube' ? 'youtube' : 'dashboard'
+  const page = routeParts[0] === 'game' ? 'game' : routeParts[0] === 'habits' ? 'habits' : routeParts[0] === 'youtube' && routeParts[1] === 'tags' && routeParts[2] ? 'tag' : routeParts[0] === 'youtube' && routeParts[1] === 'videos' && routeParts[2] ? 'video' : routeParts[0] === 'youtube' ? 'youtube' : 'dashboard'
   const tag = page === 'tag' ? decodeURIComponent(routeParts[2]) : ''
   const videoId = page === 'video' ? decodeURIComponent(routeParts[2]) : ''
   const [overview,setOverview] = useState<Overview|null>(null)
@@ -76,6 +77,8 @@ export default function App() {
       ? `MyProgress${page === 'youtube' ? ' - YouTube視聴記録' : ''}`
       : page === 'habits'
         ? 'MyProgress - 習慣記録'
+        : page === 'game'
+          ? 'MyProgress - 街づくりゲーム'
         : page === 'tag'
         ? `MyProgress - ${tag}`
         : `MyProgress - ${videoDetail?.video.video_id === videoId ? videoDetail.video.title : '動画詳細'}`
@@ -91,7 +94,7 @@ export default function App() {
   const back = () => navigate(page === 'video' && typeof location.state?.from === 'string' ? location.state.from : '/youtube')
 
   const load = useCallback(async (signal:AbortSignal) => {
-    if (page === 'habits') { setLoading(false); return }
+    if (page === 'habits' || page === 'game') { setLoading(false); return }
     setLoading(true); setError('')
     try {
       if(page==='dashboard') {
@@ -124,9 +127,10 @@ export default function App() {
       <p>ANALYTICS</p>
       <button className={page==='youtube'||page==='tag'||page==='video'?'active':''} onClick={()=>navigate('/youtube')}>◷　YouTube視聴記録</button>
       <button className={page==='habits'?'active':''} onClick={()=>navigate('/habits')}>▣　習慣記録</button>
+      <button className={page==='game'?'active':''} onClick={()=>navigate('/game')}>🏡　街づくりゲーム</button>
     </nav><div className="connection"><i/> PersonalHub API<small>同一オリジン接続</small></div></aside>
-    <main><header><span>MyProgress　/　<b>{isDashboard?'ダッシュボード':page==='youtube'?'YouTube視聴記録':page==='tag'?tag:page==='habits'?'習慣記録':'動画詳細'}</b></span><small><i/> {page === 'habits' ? 'Habit Tracking' : 'Activity Analytics'}</small></header>
-      {page === 'habits' ? <HabitPage /> : <div className="content">
+    <main><header><span>MyProgress　/　<b>{isDashboard?'ダッシュボード':page==='youtube'?'YouTube視聴記録':page==='tag'?tag:page==='habits'?'習慣記録':page==='game'?'街づくりゲーム':'動画詳細'}</b></span><small><i/> {page === 'habits' ? 'Habit Tracking' : 'Activity Analytics'}</small></header>
+      {page === 'game' ? <GamePage /> : page === 'habits' ? <HabitPage /> : <div className="content">
         {isDashboard ? <>
           <div className="heading"><div><p>YOUR PROGRESS</p><h1>ダッシュボード</h1><small>日々の視聴と習慣の取り組みをまとめて確認できます。</small></div><span>{periodLabel(start,end)}</span></div>
           <Period mode={mode} start={start} end={end} setMode={changeMode} setRange={range} shift={shift}/>
