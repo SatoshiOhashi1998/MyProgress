@@ -83,7 +83,7 @@ export default function App() {
   }, [page, tag, videoId, videoDetail?.video.video_id, videoDetail?.video.title])
 
 
-  const changeMode = (m:Mode) => { setMode(m); const d=dateOf(start); if(m==='day'){setStart(fmtDate(d));setEnd(fmtDate(d))} else if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
+  const changeMode = (m:Mode) => { setMode(m); const d=new Date(); if(m==='day'){setStart(fmtDate(d));setEnd(fmtDate(d))} else if(m==='week'){setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(m==='month'){setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d))} }
   const shift = (n:number) => { const d=dateOf(start); if(mode==='day'){d.setDate(d.getDate()+n);setStart(fmtDate(d));setEnd(fmtDate(d))} else if(mode==='week'){d.setDate(d.getDate()+7*n);setStart(fmtDate(weekStart(d)));setEnd(fmtDate(weekEnd(d)))} else if(mode==='month'){d.setMonth(d.getMonth()+n);setStart(fmtDate(monthStart(d)));setEnd(fmtDate(monthEnd(d)))} }
   const range = (s:string,e:string) => { if(s&&e&&s<=e){setStart(s);setEnd(e)} }
   const openTag = (t:string) => navigate(`/youtube/tags/${encodeURIComponent(t)}`)
