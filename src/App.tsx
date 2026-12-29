@@ -11,6 +11,8 @@ type Video = { video_id: string; title: string; channel_id: string | null; chann
 type Overview = { period: { start: string; end: string }; summary: Summary; daily: Daily[]; tags: Tag[] }
 type TagDetail = { tag: string; period: { start: string; end: string }; channel_count: number; video_count: number; summary: Summary; daily: Daily[]; videos: Video[] }
 type VideoDetail = { period: { start: string; end: string }; video: Video; summary: Summary; daily: Daily[] }
+type WatchLaterVideo = { videoId: string; title: string; channelName: string; thumbnailUrl: string; videoUrl: string; addedAt: string }
+type WatchLaterApi = { success?: boolean; data?: WatchLaterVideo[] | { videos?: WatchLaterVideo[] }; error?: string; message?: string }
 type HabitRecord = { id: number; habit_id: number; habit_name: string; date: string; duration_minutes: number }
 type HabitSummary = { records: HabitRecord[] }
 type Api<T> = { data?: T; error?: string }
@@ -69,6 +71,8 @@ export default function App() {
   const [videoDetail,setVideoDetail] = useState<VideoDetail|null>(null)
   const [loading,setLoading] = useState(false)
   const [error,setError] = useState('')
+  const [watchLaterStatus,setWatchLaterStatus] = useState<'loading'|'idle'|'saving'|'saved'|'error'>('loading')
+  const [watchLaterError,setWatchLaterError] = useState('')
   const query = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
 
   useEffect(() => {
@@ -108,6 +112,57 @@ export default function App() {
     finally { if(!signal.aborted)setLoading(false) }
   },[page,query,tag,videoId])
   useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort()},[load])
+  useEffect(() => {
+    if (page !== 'video' || !videoDetail || videoDetail.video.video_id !== videoId) {
+      setWatchLaterStatus('loading')
+      setWatchLaterError('')
+      return
+    }
+    const controller = new AbortController()
+    setWatchLaterStatus('loading')
+    setWatchLaterError('')
+    fetch(API_BASE + '/api/watch-later', { signal: controller.signal, headers: { Accept: 'application/json' } })
+      .then(async response => {
+        const body = await response.json() as WatchLaterApi
+        if (!response.ok || body.success === false) throw new Error(body.error || body.message || `APIエラー (${response.status})`)
+        const videos = Array.isArray(body.data) ? body.data : body.data?.videos ?? []
+        setWatchLaterStatus(videos.some(item => item.videoId === videoId) ? 'saved' : 'idle')
+      })
+      .catch(reason => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setWatchLaterStatus('error')
+        setWatchLaterError(reason instanceof Error ? reason.message : 'あとでみるの状態を取得できませんでした')
+      })
+    return () => controller.abort()
+  }, [page, videoId, videoDetail?.video.video_id])
+
+  const addToWatchLater = async () => {
+    if (!videoDetail || videoDetail.video.video_id !== videoId || watchLaterStatus === 'saving' || watchLaterStatus === 'saved') return
+    const video = videoDetail.video
+    setWatchLaterStatus('saving')
+    setWatchLaterError('')
+    try {
+      const response = await fetch(API_BASE + '/api/watch-later', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          videoId: video.video_id,
+          title: video.title,
+          channelName: video.channel_title || '',
+          thumbnailUrl: video.thumbnail_url || `https://i.ytimg.com/vi/${video.video_id}/hqdefault.jpg`,
+          videoUrl: `https://www.youtube.com/watch?v=${video.video_id}`,
+          addedAt: new Date().toISOString(),
+        }),
+      })
+      const body = await response.json() as WatchLaterApi
+      if (!response.ok || body.success === false) throw new Error(body.error || body.message || `APIエラー (${response.status})`)
+      setWatchLaterStatus('saved')
+    } catch (reason) {
+      setWatchLaterStatus('error')
+      setWatchLaterError(reason instanceof Error ? reason.message : 'あとでみるへの登録に失敗しました')
+    }
+  }
+
 
   const summary = page==='youtube'?overview?.summary:page==='tag'?tagDetail?.summary:page==='video'?videoDetail?.summary:undefined
   const daily = page==='youtube'?overview?.daily:page==='tag'?tagDetail?.daily:videoDetail?.daily
@@ -159,7 +214,11 @@ export default function App() {
           <section className="panel"><div className="panel-title"><div><h2>日別の視聴推移</h2><small>視聴日コメントをもとに集計</small></div><span>回 / 日</span></div><Chart data={daily||[]}/></section></>}
           {page==='youtube'&&overview&&<section className="panel"><div className="panel-title"><div><h2>タグ別の実績</h2><small>タグを選択すると詳細を表示します</small></div><span>{overview.tags.length} TAGS</span></div>{overview.tags.length===0?<div className="empty">タグが登録されたチャンネルがありません。</div>:<div className="table-wrap"><table><thead><tr><th>タグ</th><th>チャンネル</th><th>視聴動画</th><th>視聴回数</th><th>推定時間</th><th/></tr></thead><tbody>{[...overview.tags].sort((a,b)=>b.estimated_watch_seconds-a.estimated_watch_seconds).map(t=><tr key={t.tag} onClick={()=>openTag(t.tag)}><td><b className="tag">{t.tag}</b></td><td>{number(t.channel_count)}</td><td>{number(t.watched_video_count)} 本</td><td>{number(t.view_count)} 回</td><td>{duration(t.estimated_watch_seconds)}</td><td>›</td></tr>)}</tbody></table><p className="note">※ 複数タグに所属するチャンネルの視聴実績は、それぞれのタグに計上されます。</p></div>}</section>}
           {page==='tag'&&tagDetail&&<section className="panel"><div className="panel-title"><div><h2>動画別の視聴実績</h2><small>{number(tagDetail.channel_count)} チャンネル / {number(tagDetail.video_count)} 動画</small></div><span>{tagDetail.videos.length} WATCHED</span></div>{tagDetail.videos.length===0?<div className="empty">この期間に視聴した動画はありません。</div>:<div className="videos">{tagDetail.videos.map(v=><VideoCard key={v.video_id} video={v} open={()=>openVideo(v.video_id)}/>)}</div>}</section>}
-          {page==='video'&&videoDetail&&<section className="panel"><div className="video-detail"><div className="detail-thumb">{videoDetail.video.thumbnail_url?<img src={videoDetail.video.thumbnail_url} alt=""/>:<span>NO IMAGE</span>}</div><div><p>VIDEO</p><h2>{videoDetail.video.title}</h2><small>{videoDetail.video.channel_title||'チャンネル不明'}</small><small>動画時間：{duration(videoDetail.video.duration_seconds)}</small><a className="player-link" href={`/react/MediaPlayer/watch?v=${encodeURIComponent(videoDetail.video.video_id)}&type=youtube`} target="_blank" rel="noreferrer">MediaPlayerで再生　↗</a></div></div><hr/><div className="panel-title"><div><h2>日付別の視聴回数</h2><small>この動画を視聴した日と回数</small></div></div>{videoDetail.video.daily.length===0?<div className="empty">この期間に視聴記録はありません。</div>:<div className="daily-list">{videoDetail.video.daily.map(d=><div key={d.date}><span>{d.date}</span><div><i style={{width:`${Math.max(3,d.view_count/Math.max(1,...videoDetail.video.daily.map(x=>x.view_count))*100)}%`}}/></div><b>{number(d.view_count)} 回</b></div>)}</div>}</section>}
+          {page==='video'&&videoDetail&&<section className="panel"><div className="video-detail"><div className="detail-thumb">{videoDetail.video.thumbnail_url?<img src={videoDetail.video.thumbnail_url} alt=""/>:<span>NO IMAGE</span>}</div><div><p>VIDEO</p><h2>{videoDetail.video.title}</h2><small>{videoDetail.video.channel_title||'チャンネル不明'}</small><small>動画時間：{duration(videoDetail.video.duration_seconds)}</small><a className="player-link" href={`/react/MediaPlayer/watch?v=${encodeURIComponent(videoDetail.video.video_id)}&type=youtube`} target="_blank" rel="noreferrer">MediaPlayerで再生　↗</a>
+            <button className="watch-later-button" type="button" onClick={addToWatchLater} disabled={watchLaterStatus === 'loading' || watchLaterStatus === 'saving' || watchLaterStatus === 'saved'}>
+              {watchLaterStatus === 'loading' ? '状態を確認中…' : watchLaterStatus === 'saving' ? '追加中…' : watchLaterStatus === 'saved' ? '✓ あとでみるに追加済み' : '＋ あとでみるに追加'}
+            </button>
+            {watchLaterStatus === 'error' && <p className="watch-later-error">{watchLaterError || 'あとでみるの状態を確認できませんでした。'}</p>}</div></div><hr/><div className="panel-title"><div><h2>日付別の視聴回数</h2><small>この動画を視聴した日と回数</small></div></div>{videoDetail.video.daily.length===0?<div className="empty">この期間に視聴記録はありません。</div>:<div className="daily-list">{videoDetail.video.daily.map(d=><div key={d.date}><span>{d.date}</span><div><i style={{width:`${Math.max(3,d.view_count/Math.max(1,...videoDetail.video.daily.map(x=>x.view_count))*100)}%`}}/></div><b>{number(d.view_count)} 回</b></div>)}</div>}</section>}
           {loading&&summary&&<p className="updating">期間データを更新中…</p>}
         </>}
         <footer>MyProgress　•　PersonalHub Activity Analytics</footer>
