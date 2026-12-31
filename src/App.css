@@ -156,3 +156,17 @@
 .game-building-card.is-locked{background:#fafbfc;border-style:dashed;opacity:.72}
 .game-building-cost{display:block;margin:0 0 7px;color:#8b94a4;font-size:9px}
 .game-building-copy .game-secondary:disabled{opacity:.55;cursor:not-allowed}
+
+.game-milestones-panel{margin-top:14px;padding:16px 18px}
+.game-milestone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.game-milestone{padding:11px;border:1px solid #eceef3;border-radius:9px;background:#fbfcfe}
+.game-milestone.is-unlocked{border-color:#d9eadf;background:#f8fcf9}
+.game-milestone-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.game-milestone-top b{color:#5b6578;font-size:10px}
+.game-milestone-top span{flex:0 0 auto;color:#9aa3b1;font-size:9px}
+.game-milestone.is-unlocked .game-milestone-top span{color:#5c9873}
+.game-milestone p{margin:6px 0 8px;color:#98a1b0;font-size:9px}
+.game-milestone-track{height:5px;overflow:hidden;border-radius:99px;background:#eceef3}
+.game-milestone-track i{display:block;height:100%;border-radius:99px;background:#8b84dc}
+.game-milestone.is-unlocked .game-milestone-track i{background:#74ad88}
+@media(max-width:560px){.game-milestone-grid{grid-template-columns:1fr}}
