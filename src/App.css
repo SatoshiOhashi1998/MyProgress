@@ -113,10 +113,6 @@
 .game-add-resource{align-self:center;border:1px solid #e3e1fa;border-radius:7px;background:#f7f6ff;color:#7069d9;padding:8px 10px;font-size:9px;white-space:nowrap}
 .game-add-resource:disabled{opacity:.4;cursor:not-allowed}
 
-.game-debug-tools{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:16px 0 4px;padding:16px;border:1px dashed #d8d5f4;border-radius:12px;background:#fafaff}
-.game-debug-tools>div{flex:1 1 100%}.game-debug-tools>div>span{color:#827bd8;font-size:9px;font-weight:700;letter-spacing:.08em}.game-debug-tools h3{margin:4px 0;color:#4b5268;font-size:13px}.game-debug-tools p{margin:0;color:#929bad;font-size:10px}
-.game-debug-tools label{display:flex;flex-direction:column;gap:5px;min-width:120px;color:#7d8798;font-size:10px}
-.game-debug-tools select,.game-debug-tools input{height:35px;min-width:120px;padding:0 9px;border:1px solid #e4e6ef;border-radius:7px;background:white;color:#4e596c;font-size:11px}
 
 
 /* Game progression: selectable plots, land expansion and building upgrades */
