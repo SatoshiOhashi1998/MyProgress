@@ -170,3 +170,5 @@
 .game-milestone-track i{display:block;height:100%;border-radius:99px;background:#8b84dc}
 .game-milestone.is-unlocked .game-milestone-track i{background:#74ad88}
 @media(max-width:560px){.game-milestone-grid{grid-template-columns:1fr}}
+
+.game-collection-hint{flex-basis:100%;margin-top:-7px;color:#98a1b1;font-size:9px;text-align:right}
