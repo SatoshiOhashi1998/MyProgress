@@ -23,8 +23,6 @@ export default function GamePage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [debugResource, setDebugResource] = useState('wood')
-  const [debugAmount, setDebugAmount] = useState('1000')
   const [selectedPlotId, setSelectedPlotId] = useState<number | null>(null)
   const load = useCallback(async () => {
     setError('')
@@ -39,16 +37,6 @@ export default function GamePage() {
     setBusy(true); setMessage(''); setError('')
     try { const result = await request<{ processed_habit_records: number; processed_youtube_tag_events: number; youtube_tag_warning?: string | null; produced_buildings: number; xp_gained: number; level_ups: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`習慣 ${result.processed_habit_records} 件・YouTubeタグ ${result.processed_youtube_tag_events} 件を処理し、経験値 ${result.xp_gained} XP・建物 ${result.produced_buildings} 棟の生産を反映しました。${result.level_ups > 0 ? ` レベルアップ！ ${result.level_ups} 回` : ''}${result.youtube_tag_warning ? `（注意：${result.youtube_tag_warning}）` : ''}`); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '報酬の反映に失敗しました') } finally { setBusy(false) }
-  }
-  const addDebugResources = async () => {
-    const amount = Number(debugAmount)
-    if (!Number.isSafeInteger(amount) || amount < 1) { setError('追加量は1以上の整数で入力してください。'); return }
-    setBusy(true); setError(''); setMessage('')
-    try {
-      const result = await request<{ amount_added: number }>('/api/my-progress/game/debug/resources', { method: 'POST', body: JSON.stringify({ resource_code: debugResource, amount }) })
-      setMessage(`デバッグ用に資源を${result.amount_added.toLocaleString('ja-JP')}追加しました。`)
-      await load()
-    } catch (e) { setError(e instanceof Error ? e.message : '資源の追加に失敗しました') } finally { setBusy(false) }
   }
   const build = async (plotId: number, code: string) => {
     setBusy(true); setError(''); setMessage('')
@@ -102,12 +90,6 @@ export default function GamePage() {
       </section>
       <div className="game-section-title"><div><span>INVENTORY</span><h2>保有資源</h2></div></div>
       <section className="game-resource-grid">{state.resources.map(r => <article className="game-resource-card" key={r.code}><span className="game-resource-icon">{resourceIcons[r.code] || '📦'}</span><div><small>{r.name}</small><strong>{r.amount.toLocaleString('ja-JP')}</strong></div></article>)}</section>
-      <section className="game-debug-tools">
-        <div><span>DEVELOPER TOOLS</span><h3>デバッグ用・資源追加</h3><p>動作確認用に、選択した資源を指定数量だけ追加します。</p></div>
-        <label>資源<select value={debugResource} onChange={e => setDebugResource(e.target.value)}>{state.resources.map(r => <option key={r.code} value={r.code}>{resourceIcons[r.code] || '📦'} {r.name}</option>)}</select></label>
-        <label>追加量<input type="number" min="1" step="1" value={debugAmount} onChange={e => setDebugAmount(e.target.value)}/></label>
-        <button className="game-secondary" disabled={busy} onClick={() => void addDebugResources()}>{busy ? '処理中…' : '資源を追加'}</button>
-      </section>
       <div className="game-section-title"><div><span>YOUR SETTLEMENT</span><h2>街の土地</h2><small>開拓済み {unlocked} / {state.plots.length} 区画　・　建設済み {built} 棟</small></div></div>
       <section className="panel game-town-panel"><div className="game-town-grid">{state.plots.map(plot => { const placed = state.placed_buildings.find(b => b.plot_id === plot.id); return <button type="button" key={plot.id} onClick={() => setSelectedPlotId(plot.id)} className={`game-tile ${placed ? 'is-built' : plot.unlocked ? 'is-open' : 'is-locked'} ${selectedPlotId === plot.id ? 'is-selected' : ''}`}>{placed ? <><span>{buildingIcons[placed.code] || '🏘️'}</span><small>Lv.{placed.level}</small></> : plot.unlocked ? <><span>＋</span><small>空き地</small></> : <><span>{plot.can_unlock ? '🔓' : '·'}</span><small>{plot.can_unlock ? '開拓可能' : '未開拓'}</small></>}</button> })}</div>
         <div className="game-plot-actions">{selectedPlot ? <><div><b>区画 ({selectedPlot.x + 1}, {selectedPlot.y + 1})</b><small>{selectedBuilding ? `${state.buildings.find(b => b.code === selectedBuilding.code)?.name ?? selectedBuilding.code} ・ Lv.${selectedBuilding.level}` : selectedPlot.unlocked ? '開拓済みの空き地' : selectedPlot.can_unlock ? '開拓可能な土地' : 'まだ開拓できない土地'}</small></div>
