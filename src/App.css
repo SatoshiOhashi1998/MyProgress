@@ -133,3 +133,7 @@
 
 .game-production-note{display:block;margin:0 0 9px;color:#638b70;font-size:9px;line-height:1.5}
 .game-building-cost{display:block;margin:0 0 5px;color:#8b7892;font-size:9px;line-height:1.5}
+
+.game-building-card.is-locked{background:#fafbfc;border-style:dashed;opacity:.72}
+.game-building-cost{display:block;margin:0 0 7px;color:#8b94a4;font-size:9px}
+.game-building-copy .game-secondary:disabled{opacity:.55;cursor:not-allowed}
