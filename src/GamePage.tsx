@@ -37,7 +37,7 @@ export default function GamePage() {
   useEffect(() => { if (state && selectedPlotId === null) setSelectedPlotId(state.plots.find(p => p.unlocked)?.id ?? null) }, [state, selectedPlotId])
   const collect = async () => {
     setBusy(true); setMessage(''); setError('')
-    try { const result = await request<{ processed_habit_records: number; processed_youtube_tag_events: number; produced_buildings: number; xp_gained: number; level_ups: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`習慣 ${result.processed_habit_records} 件・YouTubeタグ ${result.processed_youtube_tag_events} 件を処理し、経験値 ${result.xp_gained} XP・建物 ${result.produced_buildings} 棟の生産を反映しました。${result.level_ups > 0 ? ` レベルアップ！ ${result.level_ups} 回` : ''}`); await load() }
+    try { const result = await request<{ processed_habit_records: number; processed_youtube_tag_events: number; youtube_tag_warning?: string | null; produced_buildings: number; xp_gained: number; level_ups: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`習慣 ${result.processed_habit_records} 件・YouTubeタグ ${result.processed_youtube_tag_events} 件を処理し、経験値 ${result.xp_gained} XP・建物 ${result.produced_buildings} 棟の生産を反映しました。${result.level_ups > 0 ? ` レベルアップ！ ${result.level_ups} 回` : ''}${result.youtube_tag_warning ? `（注意：${result.youtube_tag_warning}）` : ''}`); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '報酬の反映に失敗しました') } finally { setBusy(false) }
   }
   const addDebugResources = async () => {
