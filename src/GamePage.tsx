@@ -90,7 +90,7 @@ export default function GamePage() {
   const built = state?.placed_buildings.length ?? 0
   const selectedPlot = state?.plots.find(p => p.id === selectedPlotId)
   const selectedBuilding = state?.placed_buildings.find(b => b.plot_id === selectedPlotId)
-  const buildTarget = selectedPlot?.unlocked && !selectedBuilding ? selectedPlot : state?.plots.find(p => p.unlocked && !state.placed_buildings.some(b => b.plot_id === p.id))
+  const buildTarget = state ? (selectedPlot?.unlocked && !selectedBuilding ? selectedPlot : state.plots.find(p => p.unlocked && !state.placed_buildings.some(b => b.plot_id === p.id))) : undefined
   return <div className="content game-page">
     <div className="heading game-heading"><div><p>ACTIVITY TOWN / DEVELOPMENT</p><h1>主人公と街の育成</h1><small>日々の活動を資源に変えて、自分だけの街を育てましょう。</small></div><span className="game-version">RULE v{settings?.version ?? '—'}</span></div>
     <div className="game-tabs"><button className={tab === 'town' ? 'chosen' : ''} onClick={() => setTab('town')}>🏡 街・育成</button><button className={tab === 'settings' ? 'chosen' : ''} onClick={() => setTab('settings')}>⚙️ 報酬設定</button></div>
