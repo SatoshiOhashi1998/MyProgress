@@ -6,7 +6,7 @@ type Building = { id: number; code: string; name: string; category: string; desc
 type Rule = { source_type: 'habit' | 'youtube_tag'; source_key: string; resource_code: string; amount: number; calculation: 'fixed' | 'per_unit'; unit_size: number; enabled: boolean }
 type Settings = { version: number; resources: { code: string; name: string }[]; habits: { id: number; name: string; active: boolean }[]; rules: Rule[] }
 type PlacedBuilding = { id: number; plot_id: number; code: string; level: number; max_level: number; upgrade_cost: Record<string, number> | null }
-type State = { player: { name: string; level: number; experience: number }; resources: Resource[]; plots: Plot[]; buildings: Building[]; placed_buildings: PlacedBuilding[] }
+type State = { player: { name: string; level: number; experience: number; xp_to_next_level: number }; resources: Resource[]; plots: Plot[]; buildings: Building[]; placed_buildings: PlacedBuilding[] }
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const resourceIcons: Record<string, string> = { wood: '🪵', stone: '🪨', food: '🌾', knowledge: '📘', coin: '🪙' }
 const buildingIcons: Record<string, string> = { house: '🏠', farm: '🌱', library: '📚' }
@@ -37,7 +37,7 @@ export default function GamePage() {
   useEffect(() => { if (state && selectedPlotId === null) setSelectedPlotId(state.plots.find(p => p.unlocked)?.id ?? null) }, [state, selectedPlotId])
   const collect = async () => {
     setBusy(true); setMessage(''); setError('')
-    try { const result = await request<{ processed_habit_records: number; produced_buildings: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`習慣記録 ${result.processed_habit_records} 件を処理し、建物 ${result.produced_buildings} 棟の生産を反映しました。`); await load() }
+    try { const result = await request<{ processed_habit_records: number; produced_buildings: number; xp_gained: number; level_ups: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`習慣記録 ${result.processed_habit_records} 件を処理し、経験値 ${result.xp_gained} XP・建物 ${result.produced_buildings} 棟の生産を反映しました。${result.level_ups > 0 ? ` レベルアップ！ ${result.level_ups} 回` : ''}`); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '報酬の反映に失敗しました') } finally { setBusy(false) }
   }
   const addDebugResources = async () => {
@@ -97,7 +97,7 @@ export default function GamePage() {
     {error && <div className="game-alert game-alert-error">{error}</div>}{message && <div className="game-alert game-alert-success">{message}</div>}
     {!state || !settings ? <div className="loading">ゲームデータを読み込んでいます…</div> : tab === 'town' ? <>
       <section className="game-hero">
-        <div className="game-avatar">🧑‍🌾</div><div className="game-player-info"><span className="game-eyebrow">YOUR ADVENTURER</span><h2>{state.player.name}</h2><div className="game-level">LEVEL <b>{state.player.level}</b><span>{state.player.experience.toLocaleString('ja-JP')} XP</span></div><div className="game-xp-track"><i style={{ width: `${Math.min(100, state.player.experience % 100)}%` }} /></div></div>
+        <div className="game-avatar">🧑‍🌾</div><div className="game-player-info"><span className="game-eyebrow">YOUR ADVENTURER</span><h2>{state.player.name}</h2><div className="game-level">LEVEL <b>{state.player.level}</b><span>{state.player.experience.toLocaleString('ja-JP')} / {state.player.xp_to_next_level.toLocaleString('ja-JP')} XP</span></div><div className="game-xp-track"><i style={{ width: `${Math.min(100, state.player.experience / Math.max(1, state.player.xp_to_next_level) * 100)}%` }} /></div></div>
         <button className="game-primary" disabled={busy} onClick={collect}>{busy ? '処理中…' : '✦ 活動記録の報酬を反映'}</button>
       </section>
       <div className="game-section-title"><div><span>INVENTORY</span><h2>保有資源</h2></div></div>
