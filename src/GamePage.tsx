@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 
 type Resource = { code: string; name: string; amount: number }
-type Plot = { id: number; x: number; y: number; unlocked: boolean }
+type Plot = { id: number; x: number; y: number; unlocked: boolean; can_unlock?: boolean; unlock_cost?: Record<string, number> | null }
 type Building = { id: number; code: string; name: string; category: string; description: string }
 type Rule = { source_type: 'habit' | 'youtube_tag'; source_key: string; resource_code: string; amount: number; calculation: 'fixed' | 'per_unit'; unit_size: number; enabled: boolean }
 type Settings = { version: number; resources: { code: string; name: string }[]; habits: { id: number; name: string; active: boolean }[]; rules: Rule[] }
-type State = { player: { name: string; level: number; experience: number }; resources: Resource[]; plots: Plot[]; buildings: Building[]; placed_buildings: { plot_id: number; code: string; level: number }[] }
+type PlacedBuilding = { id: number; plot_id: number; code: string; level: number; max_level: number; upgrade_cost: Record<string, number> | null }
+type State = { player: { name: string; level: number; experience: number }; resources: Resource[]; plots: Plot[]; buildings: Building[]; placed_buildings: PlacedBuilding[] }
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const resourceIcons: Record<string, string> = { wood: '🪵', stone: '🪨', food: '🌾', knowledge: '📘', coin: '🪙' }
 const buildingIcons: Record<string, string> = { house: '🏠', farm: '🌱', library: '📚' }
@@ -24,6 +25,7 @@ export default function GamePage() {
   const [error, setError] = useState('')
   const [debugResource, setDebugResource] = useState('wood')
   const [debugAmount, setDebugAmount] = useState('1000')
+  const [selectedPlotId, setSelectedPlotId] = useState<number | null>(null)
   const load = useCallback(async () => {
     setError('')
     try {
@@ -32,6 +34,7 @@ export default function GamePage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'ゲームデータを取得できませんでした') }
   }, [])
   useEffect(() => { void load() }, [load])
+  useEffect(() => { if (state && selectedPlotId === null) setSelectedPlotId(state.plots.find(p => p.unlocked)?.id ?? null) }, [state, selectedPlotId])
   const collect = async () => {
     setBusy(true); setMessage(''); setError('')
     try { const result = await request<{ processed_habit_records: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`未処理の習慣記録 ${result.processed_habit_records} 件に報酬を反映しました。`); await load() }
@@ -51,6 +54,16 @@ export default function GamePage() {
     setBusy(true); setError(''); setMessage('')
     try { await request('/api/my-progress/game/build', { method: 'POST', body: JSON.stringify({ plot_id: plotId, building_code: code }) }); setMessage('建物を建設しました。'); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '建設に失敗しました') } finally { setBusy(false) }
+  }
+  const expand = async (plotId: number) => {
+    setBusy(true); setError(''); setMessage('')
+    try { await request('/api/my-progress/game/expand', { method: 'POST', body: JSON.stringify({ plot_id: plotId }) }); setMessage('新しい土地を開拓しました。'); await load() }
+    catch (e) { setError(e instanceof Error ? e.message : '土地の開拓に失敗しました') } finally { setBusy(false) }
+  }
+  const upgrade = async (placedBuildingId: number) => {
+    setBusy(true); setError(''); setMessage('')
+    try { const result = await request<{ level: number }>('/api/my-progress/game/upgrade', { method: 'POST', body: JSON.stringify({ placed_building_id: placedBuildingId }) }); setMessage(`建物をレベル${result.level}に強化しました。`); await load() }
+    catch (e) { setError(e instanceof Error ? e.message : '建物の強化に失敗しました') } finally { setBusy(false) }
   }
   const save = async () => {
     if (!settings) return
@@ -75,6 +88,9 @@ export default function GamePage() {
   const removeRule = (index: number) => setSettings(s => s ? { ...s, rules: s.rules.filter((_, i) => i !== index) } : s)
   const unlocked = state?.plots.filter(p => p.unlocked).length ?? 0
   const built = state?.placed_buildings.length ?? 0
+  const selectedPlot = state?.plots.find(p => p.id === selectedPlotId)
+  const selectedBuilding = state?.placed_buildings.find(b => b.plot_id === selectedPlotId)
+  const buildTarget = selectedPlot?.unlocked && !selectedBuilding ? selectedPlot : state?.plots.find(p => p.unlocked && !state.placed_buildings.some(b => b.plot_id === p.id))
   return <div className="content game-page">
     <div className="heading game-heading"><div><p>ACTIVITY TOWN / DEVELOPMENT</p><h1>主人公と街の育成</h1><small>日々の活動を資源に変えて、自分だけの街を育てましょう。</small></div><span className="game-version">RULE v{settings?.version ?? '—'}</span></div>
     <div className="game-tabs"><button className={tab === 'town' ? 'chosen' : ''} onClick={() => setTab('town')}>🏡 街・育成</button><button className={tab === 'settings' ? 'chosen' : ''} onClick={() => setTab('settings')}>⚙️ 報酬設定</button></div>
@@ -93,9 +109,15 @@ export default function GamePage() {
         <button className="game-secondary" disabled={busy} onClick={() => void addDebugResources()}>{busy ? '処理中…' : '資源を追加'}</button>
       </section>
       <div className="game-section-title"><div><span>YOUR SETTLEMENT</span><h2>街の土地</h2><small>開拓済み {unlocked} / {state.plots.length} 区画　・　建設済み {built} 棟</small></div></div>
-      <section className="panel game-town-panel"><div className="game-town-grid">{state.plots.map(plot => { const placed = state.placed_buildings.find(b => b.plot_id === plot.id); return <div key={plot.id} className={`game-tile ${placed ? 'is-built' : plot.unlocked ? 'is-open' : 'is-locked'}`}>{placed ? <><span>{buildingIcons[placed.code] || '🏘️'}</span><small>Lv.{placed.level}</small></> : plot.unlocked ? <><span>＋</span><small>空き地</small></> : <><span>·</span><small>未開拓</small></>}</div> })}</div><p className="game-hint">現在は中央の区画が開拓済みです。資源を集めて建物を建設しましょう。</p></section>
+      <section className="panel game-town-panel"><div className="game-town-grid">{state.plots.map(plot => { const placed = state.placed_buildings.find(b => b.plot_id === plot.id); return <button type="button" key={plot.id} onClick={() => setSelectedPlotId(plot.id)} className={`game-tile ${placed ? 'is-built' : plot.unlocked ? 'is-open' : 'is-locked'} ${selectedPlotId === plot.id ? 'is-selected' : ''}`}>{placed ? <><span>{buildingIcons[placed.code] || '🏘️'}</span><small>Lv.{placed.level}</small></> : plot.unlocked ? <><span>＋</span><small>空き地</small></> : <><span>{plot.can_unlock ? '🔓' : '·'}</span><small>{plot.can_unlock ? '開拓可能' : '未開拓'}</small></>}</button> })}</div>
+        <div className="game-plot-actions">{selectedPlot ? <><div><b>区画 ({selectedPlot.x + 1}, {selectedPlot.y + 1})</b><small>{selectedBuilding ? `${state.buildings.find(b => b.code === selectedBuilding.code)?.name ?? selectedBuilding.code} ・ Lv.${selectedBuilding.level}` : selectedPlot.unlocked ? '開拓済みの空き地' : selectedPlot.can_unlock ? '開拓可能な土地' : 'まだ開拓できない土地'}</small></div>
+          {!selectedPlot.unlocked && selectedPlot.can_unlock && <button className="game-primary" disabled={busy} onClick={() => void expand(selectedPlot.id)}>土地を開拓する ({Object.entries(selectedPlot.unlock_cost ?? {}).map(([code, amount]) => `${resourceIcons[code] ?? ''}${amount}`).join(' / ')})</button>}
+          {selectedPlot.unlocked && selectedBuilding && <button className="game-primary" disabled={busy || !selectedBuilding.upgrade_cost} onClick={() => void upgrade(selectedBuilding.id)}>{selectedBuilding.upgrade_cost ? `Lv.${selectedBuilding.level} → Lv.${selectedBuilding.level + 1} に強化 (${Object.entries(selectedBuilding.upgrade_cost).map(([code, amount]) => `${resourceIcons[code] ?? ''}${amount}`).join(' / ')})` : '最大レベル'}</button>}
+          {selectedPlot.unlocked && !selectedBuilding && <span className="game-plot-help">下の建物を選んで、この区画に建設できます。</span>}
+        </> : <span className="game-plot-help">区画を選択してください。</span>}</div>
+        <p className="game-hint">開拓は開拓済み区画に隣接する土地から行えます。区画を選択すると実行できる操作が表示されます。</p></section>
       <div className="game-section-title"><div><span>CONSTRUCTION</span><h2>建設できる建物</h2></div></div>
-      <section className="game-building-grid">{state.buildings.map(b => { const canBuild = state.plots.some(p => p.unlocked && !state.placed_buildings.some(x => x.plot_id === p.id)); return <article className="game-building-card" key={b.code}><div className="game-building-art">{buildingIcons[b.code] || '🏘️'}</div><div className="game-building-copy"><h3>{b.name}</h3><p>{b.description}</p><button className="game-secondary" disabled={busy || !canBuild} onClick={() => { const plot = state.plots.find(p => p.unlocked && !state.placed_buildings.some(x => x.plot_id === p.id)); if (plot) void build(plot.id, b.code) }}>{canBuild ? '空き地に建設' : '建設できる土地がありません'}</button></div></article> })}</section>
+      <section className="game-building-grid">{state.buildings.map(b => { const canBuild = state.plots.some(p => p.unlocked && !state.placed_buildings.some(x => x.plot_id === p.id)); return <article className="game-building-card" key={b.code}><div className="game-building-art">{buildingIcons[b.code] || '🏘️'}</div><div className="game-building-copy"><h3>{b.name}</h3><p>{b.description}</p><button className="game-secondary" disabled={busy || !canBuild} onClick={() => { if (buildTarget) void build(buildTarget.id, b.code) }}>{canBuild ? (buildTarget?.id === selectedPlotId ? '選択中の区画に建設' : '空き地に建設') : '建設できる土地がありません'}</button></div></article> })}</section>
     </> : <section className="panel game-settings-panel">
       <div className="game-settings-intro"><div><span>REWARD CONFIGURATION</span><h2>活動記録と報酬の対応</h2><p>習慣ごとに獲得する資源と数量を設定します。変更は翌日以降の活動記録に適用されます。</p></div><div className="game-rule-count"><b>{settings.rules.length}</b><small>登録ルール</small></div></div>
       <div className="game-debug-note">設定を保存した翌日以降の活動記録に適用されます。保存前の活動記録には遡って適用されません。</div>
