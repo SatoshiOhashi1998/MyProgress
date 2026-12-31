@@ -12,7 +12,7 @@ type State = { player: { name: string; level: number; experience: number; xp_to_
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const resourceIcons: Record<string, string> = { wood: '🪵', stone: '🪨', food: '🌾', knowledge: '📘', coin: '🪙' }
 const buildingIcons: Record<string, string> = { house: '🏠', farm: '🌱', library: '📚', workshop: '🔨', market: '🏪', observatory: '🔭' }
-const transactionLabels: Record<string, string> = { activity_reward: '活動報酬', building_cost: '建物の建設', building_upgrade: '建物の強化', land_expansion: '土地の開拓', building_production: '建物の生産', debug_grant: '開発用追加' }
+const transactionLabels: Record<string, string> = { activity_reward: '活動報酬', building_cost: '建物の建設', building_upgrade: '建物の強化', land_expansion: '土地の開拓', building_production: '建物の生産' }
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiBase + path, { ...init, headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(init?.headers || {}) } })
   const body = await response.json()
