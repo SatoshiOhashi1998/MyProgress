@@ -132,3 +132,4 @@
 @media(max-width:700px){.game-plot-actions{align-items:stretch}.game-plot-actions>div{flex-basis:100%}.game-plot-actions .game-primary{width:100%}}
 
 .game-production-note{display:block;margin:0 0 9px;color:#638b70;font-size:9px;line-height:1.5}
+.game-building-cost{display:block;margin:0 0 5px;color:#8b7892;font-size:9px;line-height:1.5}
