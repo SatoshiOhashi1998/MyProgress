@@ -22,6 +22,8 @@ export default function GamePage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [debugResource, setDebugResource] = useState('wood')
+  const [debugAmount, setDebugAmount] = useState('1000')
   const load = useCallback(async () => {
     setError('')
     try {
@@ -35,6 +37,16 @@ export default function GamePage() {
     try { const result = await request<{ processed_habit_records: number }>('/api/my-progress/game/collect', { method: 'POST' }); setMessage(`未処理の習慣記録 ${result.processed_habit_records} 件に報酬を反映しました。`); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '報酬の反映に失敗しました') } finally { setBusy(false) }
   }
+  const addDebugResources = async () => {
+    const amount = Number(debugAmount)
+    if (!Number.isSafeInteger(amount) || amount < 1) { setError('追加量は1以上の整数で入力してください。'); return }
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const result = await request<{ amount_added: number }>('/api/my-progress/game/debug/resources', { method: 'POST', body: JSON.stringify({ resource_code: debugResource, amount }) })
+      setMessage(`デバッグ用に資源を${result.amount_added.toLocaleString('ja-JP')}追加しました。`)
+      await load()
+    } catch (e) { setError(e instanceof Error ? e.message : '資源の追加に失敗しました') } finally { setBusy(false) }
+  }
   const build = async (plotId: number, code: string) => {
     setBusy(true); setError(''); setMessage('')
     try { await request('/api/my-progress/game/build', { method: 'POST', body: JSON.stringify({ plot_id: plotId, building_code: code }) }); setMessage('建物を建設しました。'); await load() }
@@ -43,7 +55,7 @@ export default function GamePage() {
   const save = async () => {
     if (!settings) return
     setBusy(true); setError(''); setMessage('')
-    try { const result = await request<{ version: number; effective_from: string }>('/api/my-progress/game/reward-settings', { method: 'PUT', body: JSON.stringify({ rules: settings.rules }) }); setMessage(`設定バージョン ${result.version} を保存しました。全期間の未処理記録に適用されます。`); await load() }
+    try { const result = await request<{ version: number; effective_from: string }>('/api/my-progress/game/reward-settings', { method: 'PUT', body: JSON.stringify({ rules: settings.rules }) }); setMessage(`設定バージョン ${result.version} を保存しました。翌日以降の活動記録に適用されます。`); await load() }
     catch (e) { setError(e instanceof Error ? e.message : '設定の保存に失敗しました') } finally { setBusy(false) }
   }
   const addRule = (type: 'habit' | 'youtube_tag', key: string) => {
@@ -74,13 +86,19 @@ export default function GamePage() {
       </section>
       <div className="game-section-title"><div><span>INVENTORY</span><h2>保有資源</h2></div></div>
       <section className="game-resource-grid">{state.resources.map(r => <article className="game-resource-card" key={r.code}><span className="game-resource-icon">{resourceIcons[r.code] || '📦'}</span><div><small>{r.name}</small><strong>{r.amount.toLocaleString('ja-JP')}</strong></div></article>)}</section>
+      <section className="game-debug-tools">
+        <div><span>DEVELOPER TOOLS</span><h3>デバッグ用・資源追加</h3><p>動作確認用に、選択した資源を指定数量だけ追加します。</p></div>
+        <label>資源<select value={debugResource} onChange={e => setDebugResource(e.target.value)}>{state.resources.map(r => <option key={r.code} value={r.code}>{resourceIcons[r.code] || '📦'} {r.name}</option>)}</select></label>
+        <label>追加量<input type="number" min="1" step="1" value={debugAmount} onChange={e => setDebugAmount(e.target.value)}/></label>
+        <button className="game-secondary" disabled={busy} onClick={() => void addDebugResources()}>{busy ? '処理中…' : '資源を追加'}</button>
+      </section>
       <div className="game-section-title"><div><span>YOUR SETTLEMENT</span><h2>街の土地</h2><small>開拓済み {unlocked} / {state.plots.length} 区画　・　建設済み {built} 棟</small></div></div>
       <section className="panel game-town-panel"><div className="game-town-grid">{state.plots.map(plot => { const placed = state.placed_buildings.find(b => b.plot_id === plot.id); return <div key={plot.id} className={`game-tile ${placed ? 'is-built' : plot.unlocked ? 'is-open' : 'is-locked'}`}>{placed ? <><span>{buildingIcons[placed.code] || '🏘️'}</span><small>Lv.{placed.level}</small></> : plot.unlocked ? <><span>＋</span><small>空き地</small></> : <><span>·</span><small>未開拓</small></>}</div> })}</div><p className="game-hint">現在は中央の区画が開拓済みです。資源を集めて建物を建設しましょう。</p></section>
       <div className="game-section-title"><div><span>CONSTRUCTION</span><h2>建設できる建物</h2></div></div>
       <section className="game-building-grid">{state.buildings.map(b => { const canBuild = state.plots.some(p => p.unlocked && !state.placed_buildings.some(x => x.plot_id === p.id)); return <article className="game-building-card" key={b.code}><div className="game-building-art">{buildingIcons[b.code] || '🏘️'}</div><div className="game-building-copy"><h3>{b.name}</h3><p>{b.description}</p><button className="game-secondary" disabled={busy || !canBuild} onClick={() => { const plot = state.plots.find(p => p.unlocked && !state.placed_buildings.some(x => x.plot_id === p.id)); if (plot) void build(plot.id, b.code) }}>{canBuild ? '空き地に建設' : '建設できる土地がありません'}</button></div></article> })}</section>
     </> : <section className="panel game-settings-panel">
-      <div className="game-settings-intro"><div><span>REWARD CONFIGURATION</span><h2>活動記録と報酬の対応</h2><p>習慣ごとに獲得する資源と数量を設定します。変更は未処理の活動記録に対して全期間適用されます。</p></div><div className="game-rule-count"><b>{settings.rules.length}</b><small>登録ルール</small></div></div>
-      <div className="game-debug-note">DEBUG MODE　現在は保存した最新ルールを、過去を含むすべての未処理記録に適用します。反映済みの記録は二重に付与されません。</div>
+      <div className="game-settings-intro"><div><span>REWARD CONFIGURATION</span><h2>活動記録と報酬の対応</h2><p>習慣ごとに獲得する資源と数量を設定します。変更は翌日以降の活動記録に適用されます。</p></div><div className="game-rule-count"><b>{settings.rules.length}</b><small>登録ルール</small></div></div>
+      <div className="game-debug-note">設定を保存した翌日以降の活動記録に適用されます。保存前の活動記録には遡って適用されません。</div>
       <div className="game-section-title game-subtitle"><div><span>ACTIVITY SOURCES</span><h2>報酬対象に追加</h2></div></div>
       <div className="game-habit-grid">{settings.habits.map(h => { const added = settings.rules.some(r => r.source_type === 'habit' && r.source_key === String(h.id)); return <button className={`game-habit-chip ${added ? 'is-added' : ''}`} key={h.id} onClick={() => addRule('habit', String(h.id))} disabled={!h.active || added}><span>{added ? '✓' : '+'}</span><b>{h.name}</b><small>{!h.active ? '停止中' : added ? '追加済み' : '報酬を設定'}</small></button> })}</div>
       <div className="game-section-title game-subtitle"><div><span>REWARD RULES</span><h2>報酬ルール</h2></div></div>
